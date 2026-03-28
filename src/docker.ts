@@ -150,7 +150,7 @@ export function execInteractive(
       `/root/${projectName}`,
       ...flags,
       containerName,
-      "/bin/bash",
+      "/bin/zsh",
     ],
     { stdio: "inherit" }
   );
