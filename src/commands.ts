@@ -7,6 +7,7 @@ import {
   printError,
   promptYesNo,
 } from "./utils";
+import { isGitRepo, promptForWorktree } from "./worktree";
 import {
   generateContainerName,
   imageExists,
@@ -88,15 +89,23 @@ export async function init(isStartup: boolean = false): Promise<void> {
 }
 
 export async function runContainer(projectPath: string, cliFlags: string[] = []): Promise<void> {
-  const containerName = generateContainerName(projectPath);
-  const projectName = path.basename(projectPath);
-
   if (!fs.existsSync(projectPath) || !fs.statSync(projectPath).isDirectory()) {
     printError(
       `Project directory does not exist or is not a directory: ${projectPath}`
     );
     process.exit(1);
   }
+
+  let effectivePath = projectPath;
+  if (isGitRepo(projectPath)) {
+    const worktreePath = await promptForWorktree(projectPath);
+    if (worktreePath) {
+      effectivePath = worktreePath;
+    }
+  }
+
+  const containerName = generateContainerName(effectivePath);
+  const projectName = path.basename(effectivePath);
 
   ensureConfigDir();
 
