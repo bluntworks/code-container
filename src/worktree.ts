@@ -1,7 +1,7 @@
 import { spawnSync } from "child_process";
 import * as path from "path";
 import * as fs from "fs";
-import { printInfo, printError, printWarning, promptYesNo, promptText } from "./utils";
+import { printInfo, printSuccess, printError, printWarning, promptYesNo, promptText } from "./utils";
 
 export function isGitRepo(dirPath: string): boolean {
   const result = spawnSync("git", ["-C", dirPath, "rev-parse", "--is-inside-work-tree"], {
@@ -46,6 +46,47 @@ function createWorktree(repoPath: string, worktreePath: string, branchName: stri
 
   printError(`Failed to create worktree: ${fallback.stderr.trim()}`);
   return false;
+}
+
+/** Checks if a path is a git worktree and removes it if so. */
+export function removeWorktreeIfExists(worktreePath: string): void {
+  const gitPath = path.join(worktreePath, ".git");
+  if (!fs.existsSync(gitPath)) {
+    return;
+  }
+  const stat = fs.statSync(gitPath);
+  if (!stat.isFile()) {
+    return;
+  }
+
+  // Read the .git file to find the source repo
+  const content = fs.readFileSync(gitPath, "utf-8").trim();
+  const match = content.match(/^gitdir:\s*(.+)$/);
+  if (!match) {
+    return;
+  }
+
+  // The gitdir points to something like /path/to/repo/.git/worktrees/name
+  // Walk up to find the repo root's .git directory
+  const gitdir = match[1];
+  const worktreesIdx = gitdir.indexOf("/.git/worktrees/");
+  if (worktreesIdx === -1) {
+    return;
+  }
+
+  const repoPath = gitdir.substring(0, worktreesIdx);
+  printInfo(`Removing git worktree at ${worktreePath}`);
+  const result = spawnSync("git", ["-C", repoPath, "worktree", "remove", worktreePath, "--force"], {
+    stdio: "pipe",
+    encoding: "utf-8",
+  });
+
+  if (result.status === 0) {
+    printSuccess("Git worktree removed");
+  } else {
+    printWarning(`Could not remove worktree: ${result.stderr.trim()}`);
+    printInfo("You may need to remove it manually: git worktree remove " + worktreePath);
+  }
 }
 
 /** Prompts user and returns worktree path, or null if declined. */

@@ -167,7 +167,7 @@ async function main(): Promise<void> {
       stopContainerForProject(resolvedPath);
       return;
     case "remove":
-      removeContainerForProject(resolvedPath);
+      await removeContainerForProject(resolvedPath);
       return;
     case "run":
     case "":

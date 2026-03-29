@@ -7,7 +7,7 @@ import {
   printError,
   promptYesNo,
 } from "./utils";
-import { isGitRepo, promptForWorktree } from "./worktree";
+import { isGitRepo, promptForWorktree, removeWorktreeIfExists } from "./worktree";
 import {
   generateContainerName,
   imageExists,
@@ -97,10 +97,12 @@ export async function runContainer(projectPath: string, cliFlags: string[] = [])
   }
 
   let effectivePath = projectPath;
+  let sourceRepoPath: string | undefined;
   if (isGitRepo(projectPath)) {
     const worktreePath = await promptForWorktree(projectPath);
     if (worktreePath) {
       effectivePath = worktreePath;
+      sourceRepoPath = projectPath;
     }
   }
 
@@ -131,9 +133,9 @@ export async function runContainer(projectPath: string, cliFlags: string[] = [])
   }
 
   printInfo(`Creating new container: ${containerName}`);
-  printInfo(`Project: ${projectPath}`);
+  printInfo(`Project: ${effectivePath}`);
 
-  if (!createNewContainer(containerName, projectName, projectPath, cliFlags)) {
+  if (!createNewContainer(containerName, projectName, effectivePath, cliFlags, sourceRepoPath)) {
     printError("Failed to create container");
     process.exit(1);
   }
@@ -160,7 +162,7 @@ export function stopContainerForProject(projectPath: string): void {
   }
 }
 
-export function removeContainerForProject(projectPath: string): void {
+export async function removeContainerForProject(projectPath: string): Promise<void> {
   const containerName = generateContainerName(projectPath);
 
   if (!containerExists(containerName)) {
@@ -176,6 +178,9 @@ export function removeContainerForProject(projectPath: string): void {
   printInfo(`Removing container: ${containerName}`);
   removeContainer(containerName);
   printSuccess("Container removed");
+
+  // If the project path is a worktree, offer to remove it
+  removeWorktreeIfExists(projectPath);
 }
 
 export function listContainers(): void {

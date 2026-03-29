@@ -22,9 +22,15 @@ export function checkDocker(): void {
   }
 }
 
-export function getMounts(projectPath: string, projectName: string): string[] {
+export function getMounts(projectPath: string, projectName: string, sourceRepoPath?: string): string[] {
   const mounts: string[] = [];
   mounts.push(`${projectPath}:/root/${projectName}`);
+  // If this is a worktree, mount the source repo's .git dir at the host path
+  // so the worktree's gitdir reference resolves inside the container
+  if (sourceRepoPath) {
+    const sourceGitDir = `${sourceRepoPath}/.git`;
+    mounts.push(`${sourceGitDir}:${sourceGitDir}`);
+  }
   const fileMounts = loadMounts();
   mounts.push(...fileMounts);
   return mounts;
@@ -107,9 +113,10 @@ export function createNewContainer(
   containerName: string,
   projectName: string,
   projectPath: string,
-  cliFlags: string[] = []
+  cliFlags: string[] = [],
+  sourceRepoPath?: string
 ): boolean {
-  const mounts = getMounts(projectPath, projectName);
+  const mounts = getMounts(projectPath, projectName, sourceRepoPath);
   const args = ["run", "-d", "--name", containerName];
 
   args.push("-e", "TERM=xterm-256color");
